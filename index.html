@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local Image to PDF Compiler</title>
+    <style>
+        :root {
+            --bg-main: #0a0a14;
+            --bg-panel: rgba(22, 22, 40, 0.6);
+            --border: rgba(255, 255, 255, 0.08);
+            --accent: #00ffaa;
+            --text: #f0f0f5;
+            --text-muted: #828299;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .no-print-zone {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 30px;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #fff, var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.description {
+            margin: 0 0 30px 0;
+            color: var(--text-muted);
+            font-size: 15px;
+        }
+
+        .upload-area {
+            width: 100%;
+            background: var(--bg-panel);
+            backdrop-filter: blur(12px);
+            border: 2px dashed var(--border);
+            border-radius: 16px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            transition: all 0.2s ease;
+            box-sizing: border-box;
+        }
+
+        .upload-area:hover {
+            border-color: var(--accent);
+            background: rgba(0, 255, 170, 0.02);
+        }
+
+        .upload-area p {
+            margin: 0;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .upload-area strong {
+            color: #fff;
+            display: block;
+            font-size: 16px;
+            margin-bottom: 6px;
+        }
+
+        input[type="file"] { display: none; }
+
+        .action-bar {
+            margin-top: 25px;
+            display: flex;
+            gap: 15px;
+            width: 100%;
+        }
+
+        .btn {
+            flex: 1;
+            background: linear-gradient(135deg, var(--accent), #00b374);
+            color: #05050a;
+            font-weight: 700;
+            font-size: 14px;
+            border: none;
+            padding: 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(0, 255, 170, 0.2);
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(0, 255, 170, 0.3);
+        }
+
+        .btn.secondary {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            box-shadow: none;
+        }
+
+        .btn.secondary:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .preview-title {
+            align-self: flex-start;
+            margin: 40px 0 15px 0;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 20px;
+            width: 100%;
+            margin-bottom: 40px;
+        }
+
+        .thumb-box {
+            background: #121220;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .thumb-box img {
+            width: 100%;
+            height: 160px;
+            object-fit: contain;
+            background: #05050a;
+            border-radius: 6px;
+        }
+
+        .remove-idx {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: #ff3366;
+            color: #fff;
+            border: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+
+        .print-canvas-zone {
+            display: none;
+        }
+
+        /* --- PRINT CONFIGURATION AND WATERMARK MODIFIERS --- */
+        @media print {
+            /* Hide URL, file path, page indexes, and print timestamps */
+            @page {
+                margin: 0;
+                size: auto;
+            }
+
+            .no-print-zone, .preview-title, .preview-grid {
+                display: none !important;
+            }
+            body {
+                background: #fff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .print-canvas-zone {
+                display: block !important;
+                width: 100%;
+            }
+            .pdf-page {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                page-break-after: always;
+                width: 100vw;
+                height: 100vh;
+                box-sizing: border-box;
+                padding: 0;
+                position: relative; 
+                overflow: hidden;
+            }
+            .pdf-page:last-child {
+                page-break-after: avoid;
+            }
+            .pdf-page img {
+                max-width: 100%;
+                max-height: 100%;
+                object-fit: contain;
+                z-index: 1;
+            }
+            
+            /* Ultra-small, clean watermark anchored to the bottom-right corner */
+            .watermark-overlay {
+                position: absolute;
+                bottom: 25px; /* Tucked cleanly near the page edge */
+                right: 35px;
+                font-size: 14px; /* Tiny text profile */
+                font-weight: 700;
+                color: rgba(255, 255, 255, 0.4); 
+                mix-blend-mode: difference; /* High visibility against light or dark pixels alike */
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                white-space: nowrap;
+                pointer-events: none;
+                z-index: 9999 !important;
+                letter-spacing: 1.5px;
+                background: rgba(0, 0, 0, 0.15); /* Subtle protective frame border background tint */
+                padding: 4px 8px;
+                border-radius: 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print-zone">
+        <h1>LOCAL IMAGE TO PDF COMPILER</h1>
+        <p class="description">Select your files and compile them securely right inside your browser window layout.</p>
+
+        <div class="upload-area" onclick="document.getElementById('imgUpload').click()">
+            <strong>Select JPG / PNG Images</strong>
+            <p>Multiple selections allowed</p>
+            <input type="file" id="imgUpload" accept="image/jpeg, image/png" multiple>
+        </div>
+
+        <div class="action-bar" id="actions" style="display: none;">
+            <button class="btn secondary" id="clearBtn">Clear All</button>
+            <button class="btn" id="compileBtn">Compile and Save PDF</button>
+        </div>
+
+        <div class="preview-title" id="previewTitle" style="display: none;">Current Document Order Matrix</div>
+        <div class="preview-grid" id="previewGrid"></div>
+    </div>
+
+    <div class="print-canvas-zone" id="printZone"></div>
+
+    <script>
+        const imgUpload = document.getElementById('imgUpload');
+        const previewGrid = document.getElementById('previewGrid');
+        const printZone = document.getElementById('printZone');
+        const actionsBar = document.getElementById('actions');
+        const previewTitle = document.getElementById('previewTitle');
+        const clearBtn = document.getElementById('clearBtn');
+        const compileBtn = document.getElementById('compileBtn');
+
+        let imageList = [];
+
+        imgUpload.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+
+            let loadedCount = 0;
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    imageList.push(event.target.result);
+                    loadedCount++;
+                    
+                    if (loadedCount === files.length) {
+                        renderWorkspaceGrid();
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+            imgUpload.value = '';
+        });
+
+        function renderWorkspaceGrid() {
+            previewGrid.innerHTML = '';
+            printZone.innerHTML = '';
+
+            if (imageList.length === 0) {
+                actionsBar.style.display = 'none';
+                previewTitle.style.display = 'none';
+                return;
+            }
+
+            actionsBar.style.display = 'flex';
+            previewTitle.style.display = 'block';
+
+            imageList.forEach((imgSrc, idx) => {
+                const box = document.createElement('div');
+                box.className = 'thumb-box';
+                
+                const img = document.createElement('img');
+                img.src = imgSrc;
+                
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'remove-idx';
+                removeBtn.innerText = '×';
+                removeBtn.addEventListener('click', () => {
+                    imageList.splice(idx, 1);
+                    renderWorkspaceGrid();
+                });
+
+                box.appendChild(img);
+                box.appendChild(removeBtn);
+                previewGrid.appendChild(box);
+
+                const pdfPage = document.createElement('div');
+                pdfPage.className = 'pdf-page';
+                
+                const printableImg = document.createElement('img');
+                printableImg.src = imgSrc;
+                
+                const watermark = document.createElement('div');
+                watermark.className = 'watermark-overlay';
+                watermark.innerText = 'dpsh'; 
+                
+                pdfPage.appendChild(printableImg);
+                pdfPage.appendChild(watermark);
+                printZone.appendChild(pdfPage);
+            });
+        }
+
+        compileBtn.addEventListener('click', () => {
+            window.print();
+        });
+
+        clearBtn.addEventListener('click', () => {
+            imageList = [];
+            renderWorkspaceGrid();
+        });
+    </script>
+</body>
+</html>
