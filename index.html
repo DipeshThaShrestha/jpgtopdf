@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Multi-Format PDF Studio</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
+    <style>
+        :root {
+            --bg-main: #05050b;
+            --bg-card: rgba(16, 16, 32, 0.65);
+            --bg-input: rgba(4, 4, 8, 0.85);
+            --border: rgba(255, 255, 255, 0.08);
+            --accent-cyan: #00f0ff;
+            --accent-green: #00ffaa;
+            --accent-pink: #ff007f;
+            --accent-amber: #ffaa00;
+            --text: #f0f0f8;
+            --text-muted: #797995;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(0, 240, 255, 0.04) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(255, 0, 127, 0.04) 0%, transparent 45%);
+            color: var(--text);
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .header-section {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: fadeIn 0.6s ease;
+        }
+
+        h1 {
+            margin: 0 0 8px 0;
+            font-size: 36px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #ffffff 40%, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            margin: 0;
+            font-size: 16px;
+        }
+
+        .studio-container {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 35px;
+            width: 100%;
+            max-width: 1250px;
+            animation: slideUp 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @media (max-width: 980px) {
+            .studio-container { grid-template-columns: 1fr; }
+        }
+
+        /* Glassmorphic Side Control Dashboard */
+        .control-panel {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 28px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            height: fit-content;
+        }
+
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 14px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            background: rgba(0,0,0,0.25);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .upload-area:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.02);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.15);
+        }
+
+        .upload-area strong {
+            color: #fff;
+            display: block;
+            margin-bottom: 6px;
+            font-size: 16px;
+        }
+
+        .upload-area p {
+            margin: 0;
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        input[type="file"], input[type="checkbox"] { display: none; }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--accent-cyan);
+        }
+
+        input[type="text"], select {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            color: var(--text);
+            font-family: inherit;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus, select:focus {
+            outline: none;
+            border-color: rgba(0, 240, 255, 0.4);
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(0,0,0,0.15);
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            cursor: pointer;
+        }
+
+        .slider {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #222238;
+            transition: .3s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px; width: 16px;
+            left: 4px; bottom: 4px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider { background-color: var(--accent-green); }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        .btn {
+            background: linear-gradient(135deg, var(--accent-cyan), #0066ff);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 14px;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 240, 255, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 240, 255, 0.4);
+        }
+
+        .btn.secondary {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            box-shadow: none;
+        }
+
+        .btn.secondary:hover {
+            color: #fff;
+            background: rgba(255, 30, 100, 0.1);
+            border-color: rgba(255, 30, 100, 0.2);
+        }
+
+        /* Workspace Grid & Cards Management */
+        .workspace-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--accent-cyan);
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 22px;
+        }
+
+        .thumb-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 14px;
+            position: relative;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .thumb-box.sortable-ghost {
+            opacity: 0.3;
+            border-color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.05);
+        }
+
+        .img-container {
+            width: 100%;
+            height: 160px;
+            background: #040408;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            border: 1px solid rgba(255,255,255,0.02);
+        }
+
+        .thumb-box img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .doc-placeholder-card {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: linear-gradient(135deg, #0d0d1e 0%, #171732 100%);
+            color: var(--accent-amber);
+            font-weight: 700;
+            font-size: 12px;
+            text-align: center;
+            padding: 15px;
+            box-sizing: border-box;
+        }
+
+        .doc-icon { font-size: 32px; }
+
+        .page-badge {
+            position: absolute;
+            bottom: 8px; left: 8px;
+            background: rgba(0,0,0,0.8);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--accent-cyan);
+        }
+
+        .thumb-actions {
+            display: flex;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .action-icon-btn {
+            flex: 1;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 7px;
+            font-size: 11px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .action-icon-btn:hover {
+            background: rgba(0, 240, 255, 0.08);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .remove-btn {
+            position: absolute;
+            top: -6px; right: -6px;
+            background: var(--accent-pink);
+            color: #fff;
+            border: none;
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(255,0,127,0.4);
+            z-index: 5;
+        }
+
+        .placeholder-box {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: var(--text-muted);
+            padding: 90px 40px;
+            border: 2px dashed rgba(255, 255, 255, 0.03);
+            border-radius: 20px;
+            font-style: italic;
+        }
+
+        .print-canvas-zone { display: none; }
+
+        /* --- PRINT ENGINE LAYOUT STYLING --- */
+        @media print {
+            @page { margin: 0; size: auto; }
+            .header-section, .studio-container, .panel-title { display: none !important; }
+            body { background: #fff !important; padding: 0 !important; margin: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .print-canvas-zone { display: block !important; width: 100%; }
+            
+            .pdf-page { 
+                display: flex; 
+                flex-direction: column;
+                align-items: center; 
+                justify-content: center; 
+                page-break-after: always; 
+                position: relative; 
+                overflow: hidden; 
+                box-sizing: border-box; 
+                background: #fff;
+                color: #000;
+                padding: 20mm; 
+            }
+            .pdf-page:last-child { page-break-after: avoid; }
+            
+            .size-auto { width: 100vw; height: 100vh; }
+            .size-a4 { width: 210mm; height: 297mm; max-width: 210mm; max-height: 297mm; }
+            .size-letter { width: 8.5in; height: 11in; max-width: 8.5in; max-height: 11in; }
+
+            .pdf-page img { 
+                max-width: 100%; 
+                max-height: 100%; 
+                object-fit: contain; 
+                z-index: 1; 
+            }
+
+            .doc-html-content {
+                width: 100%;
+                font-family: 'Times New Roman', Times, serif;
+                font-size: 12pt;
+                line-height: 1.5;
+                text-align: left;
+                z-index: 1;
+            }
+            
+            .watermark-overlay { position: absolute; font-family: system-ui, sans-serif; font-weight: 800; text-transform: uppercase; mix-blend-mode: difference; pointer-events: none; z-index: 9999 !important; white-space: nowrap; text-align: center; }
+            .wm-bottom-right { bottom: 30px; right: 40px; }
+            .wm-center-diagonal { top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); letter-spacing: 6px; }
+        }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div class="header-section">
+        <h1>PRO MULTI-FORMAT PDF STUDIO</h1>
+        <p class="subtitle">Secure offline browser workbench. Drag card slots to merge image matrices and Word scripts.</p>
+    </div>
+
+    <div class="studio-container">
+        <div class="control-panel">
+            <div class="upload-area" onclick="document.getElementById('fileUpload').click()">
+                <strong>Queue Assets for Merge</strong>
+                <p>Accepts JPG, PNG, and DOCX files</p>
+                <input type="file" id="fileUpload" accept="image/jpeg, image/png, .docx" multiple>
+            </div>
+
+            <div class="form-group">
+                <label for="paperPresetSelect">Paper Layout Template</label>
+                <select id="paperPresetSelect">
+                    <option value="auto">Auto-Fit (Best for matching image sizes)</option>
+                    <option value="a4" selected>A4 Document Sheet Standard</option>
+                    <option value="letter">US Letter Paper Template</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="wmTextInput">Watermark Content</label>
+                <input type="text" id="wmTextInput" value="dpsh" placeholder="Leave blank for no watermark...">
+            </div>
+
+            <div class="form-group">
+                <label for="wmLayoutSelect">Watermark Architecture</label>
+                <select id="wmLayoutSelect">
+                    <option value="bottom-right">Subtle Bottom Right</option>
+                    <option value="center-diagonal">Large Central Diagonal</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="wmSizeInput">Watermark Font Scale (px)</label>
+                <input type="text" id="wmSizeInput" value="14" placeholder="e.g. 14 or 120">
+            </div>
+
+            <div class="toggle-container">
+                <label style="color: #fff;">Optimize Image Weight</label>
+                <label class="switch">
+                    <input type="checkbox" id="compressToggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <button class="btn" id="compileBtn" style="display:none;">Compile Document Matrix</button>
+            <button class="btn secondary" id="clearBtn" style="display:none;">Purge Active Queue</button>
+        </div>
+
+        <div class="workspace-panel">
+            <p class="panel-title" id="queueLabel">Active Merge Queue (0 Items Queued)</p>
+            <div class="preview-grid" id="previewGrid">
+                <div class="placeholder-box" id="placeholder">Workspace idle. Upload graphic profiles or word scripts to construct compilation templates.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="print-canvas-zone" id="printZone"></div>
+
+    <script>
+        const fileUpload = document.getElementById('fileUpload');
+        const previewGrid = document.getElementById('previewGrid');
+        const printZone = document.getElementById('printZone');
+        const compileBtn = document.getElementById('compileBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const queueLabel = document.getElementById('queueLabel');
+        const placeholder = document.getElementById('placeholder');
+        
+        const paperPresetSelect = document.getElementById('paperPresetSelect');
+        const wmTextInput = document.getElementById('wmTextInput');
+        const wmLayoutSelect = document.getElementById('wmLayoutSelect');
+        const wmSizeInput = document.getElementById('wmSizeInput');
+        const compressToggle = document.getElementById('compressToggle');
+
+        let documentPool = []; // Unified array core state data: [{id, type, payload, rotation, label}]
+
+        // Initialize drag-and-drop mechanics using Sortable.js
+        const sortableEngine = new Sortable(previewGrid, {
+            animation: 250,
+            ghostClass: 'sortable-ghost',
+            onEnd: function() {
+                reorderStateFromDOM();
+            }
+        });
+
+        fileUpload.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+
+            let loadedCounter = 0;
+
+            files.forEach(file => {
+                const extension = file.name.split('.').pop().toLowerCase();
+                
+                if (extension === 'docx') {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const arrayBuffer = event.target.result;
+                        mammoth.convertToHtml({arrayBuffer: arrayBuffer})
+                            .then((result) => {
+                                documentPool.push({
+                                    id: 'doc_' + Date.now() + Math.random(),
+                                    type: 'docx',
+                                    payload: result.value,
+                                    rotation: 0,
+                                    label: file.name
+                                });
+                                loadedCounter++;
+                                if (loadedCounter === files.length) renderWorkspace();
+                            }).catch(() => {
+                                loadedCounter++;
+                                if (loadedCounter === files.length) renderWorkspace();
+                            });
+                    };
+                    reader.readAsArrayBuffer(file);
+                } else {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const rawBase64 = event.target.result;
+                        if (compressToggle.checked) {
+                            compressImage(rawBase64, (compressedBase64) => {
+                                documentPool.push({
+                                    id: 'img_' + Date.now() + Math.random(),
+                                    type: 'image',
+                                    payload: compressedBase64,
+                                    rotation: 0,
+                                    label: file.name
+                                });
+                                loadedCounter++;
+                                if (loadedCounter === files.length) renderWorkspace();
+                            });
+                        } else {
+                            documentPool.push({
+                                id: 'img_' + Date.now() + Math.random(),
+                                type: 'image',
+                                payload: rawBase64,
+                                rotation: 0,
+                                label: file.name
+                            });
+                            loadedCounter++;
+                            if (loadedCounter === files.length) renderWorkspace();
+                        }
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+            fileUpload.value = '';
+        });
+
+        function compressImage(base64Src, callback) {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const maxDim = 1600;
+                let w = img.width, h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    if (w > h) { h = (maxDim / w) * h; w = maxDim; }
+                    else { w = (maxDim / h) * w; h = maxDim; }
+                }
+                canvas.width = w; canvas.height = h;
+                ctx.drawImage(img, 0, 0, w, h);
+                callback(canvas.toDataURL('image/jpeg', 0.82));
+            };
+            img.src = base64Src;
+        }
+
+        function renderWorkspace() {
+            previewGrid.innerHTML = '';
+            if (documentPool.length === 0) {
+                previewGrid.appendChild(placeholder);
+                placeholder.style.display = 'block';
+                compileBtn.style.display = 'none';
+                clearBtn.style.display = 'none';
+                queueLabel.innerText = "Active Merge Queue (0 Items Queued)";
+                return;
+            }
+
+            placeholder.style.display = 'none';
+            compileBtn.style.display = 'block';
+            clearBtn.style.display = 'block';
+            queueLabel.innerText = `Active Merge Queue (${documentPool.length} Items Queued)`;
+
+            documentPool.forEach((asset, idx) => {
+                const box = document.createElement('div');
+                box.className = 'thumb-box';
+                box.setAttribute('data-id', asset.id);
+
+                const container = document.createElement('div');
+                container.className = 'img-container';
+
+                if (asset.type === 'docx') {
+                    const docCard = document.createElement('div');
+                    docCard.className = 'doc-placeholder-card';
+                    docCard.innerHTML = `<div class="doc-icon">📄</div><div>WORD SCRIPT</div><div style="font-size:10px; font-weight:normal; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; width:140px; white-space:nowrap;">${asset.label}</div>`;
+                    container.appendChild(docCard);
+                } else {
+                    const img = document.createElement('img');
+                    img.src = asset.payload;
+                    img.style.transform = `rotate(${asset.rotation}deg)`;
+                    container.appendChild(img);
+                }
+
+                const badge = document.createElement('div');
+                badge.className = 'page-badge';
+                badge.innerText = `PAGE 0${idx + 1}`;
+                container.appendChild(badge);
+
+                const actionRow = document.createElement('div');
+                actionRow.className = 'thumb-actions';
+
+                if (asset.type === 'image') {
+                    const rotateBtn = document.createElement('button');
+                    rotateBtn.className = 'action-icon-btn';
+                    rotateBtn.innerText = '↻ Rotate';
+                    rotateBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        asset.rotation = (asset.rotation + 90) % 360;
+                        container.querySelector('img').style.transform = `rotate(${asset.rotation}deg)`;
+                    });
+                    actionRow.appendChild(rotateBtn);
+                } else {
+                    const previewTextBtn = document.createElement('button');
+                    previewTextBtn.className = 'action-icon-btn';
+                    previewTextBtn.innerText = '👁 Check Text';
+                    previewTextBtn.style.color = 'var(--accent-amber)';
+                    previewTextBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        alert("Unpacked Text Extract:\n\n" + asset.payload.replace(/<[^>]*>/g, '').substring(0, 300) + "...");
+                    });
+                    actionRow.appendChild(previewTextBtn);
+                }
+
+                const remove = document.createElement('button');
+                remove.className = 'remove-btn';
+                remove.innerText = '×';
+                remove.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    documentPool = documentPool.filter(item => item.id !== asset.id);
+                    renderWorkspace();
+                });
+
+                box.appendChild(container);
+                box.appendChild(actionRow);
+                box.appendChild(remove);
+                previewGrid.appendChild(box);
+            });
+        }
+
+        function reorderStateFromDOM() {
+            const sortedIds = Array.from(previewGrid.children).map(node => node.getAttribute('data-id'));
+            const updatedList = [];
+            sortedIds.forEach(id => {
+                const match = documentPool.find(item => item.id === id);
+                if (match) updatedList.push(match);
+            });
+            documentPool = updatedList;
+            const badges = previewGrid.querySelectorAll('.page-badge');
+            badges.forEach((bg, idx) => bg.innerText = `PAGE 0${idx + 1}`);
+        }
+
+        // --- COMPILER INTEGRATION DISPATCH ---
+        compileBtn.addEventListener('click', () => {
+            printZone.innerHTML = '';
+            const wmText = wmTextInput.value.trim();
+            const wmLayout = wmLayoutSelect.value;
+            const wmSize = parseInt(wmSizeInput.value) || 14;
+            const selectedSizePreset = paperPresetSelect.value;
+
+            documentPool.forEach(asset => {
+                const page = document.createElement('div');
+                page.className = `pdf-page size-${selectedSizePreset}`;
+
+                if (asset.type === 'docx') {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'doc-html-content';
+                    wrapper.innerHTML = asset.payload;
+                    page.appendChild(wrapper);
+                    finalizePrintPageAppend(page, wmText, wmLayout, wmSize);
+                } else {
+                    if (asset.rotation !== 0) {
+                        const tempImg = new Image();
+                        tempImg.onload = () => {
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+                            if (asset.rotation === 90 || asset.rotation === 270) {
+                                canvas.width = tempImg.height; canvas.height = tempImg.width;
+                            } else {
+                                canvas.width = tempImg.width; canvas.height = tempImg.height;
+                            }
+                            ctx.translate(canvas.width / 2, canvas.height / 2);
+                            ctx.rotate((asset.rotation * Math.PI) / 180);
+                            ctx.drawImage(tempImg, -tempImg.width / 2, -tempImg.height / 2);
+
+                            const burnedImg = document.createElement('img');
+                            burnedImg.src = canvas.toDataURL();
+                            page.appendChild(burnedImg);
+                            finalizePrintPageAppend(page, wmText, wmLayout, wmSize);
+                        };
+                        tempImg.src = asset.payload;
+                    } else {
+                        const cleanImg = document.createElement('img');
+                        cleanImg.src = asset.payload;
+                        page.appendChild(cleanImg);
+                        finalizePrintPageAppend(page, wmText, wmLayout, wmSize);
+                    }
+                }
+            });
+        });
+
+        function finalizePrintPageAppend(pageElement, wmText, wmLayout, wmSize) {
+            if (wmText) {
+                const overlay = document.createElement('div');
+                overlay.className = `watermark-overlay ${wmLayout === 'center-diagonal' ? 'wm-center-diagonal' : 'wm-bottom-right'}`;
+                overlay.innerText = wmText;
+                overlay.style.fontSize = `${wmSize}px`;
+                
+                if (wmLayout === 'center-diagonal') {
+                    overlay.style.color = 'rgba(0,0,0,0.06)'; 
+                } else {
+                    overlay.style.color = '#777';
+                    overlay.style.border = '1px solid #ccc';
+                    overlay.style.padding = '3px 8px';
+                    overlay.style.borderRadius = '4px';
+                }
+                pageElement.appendChild(overlay);
+            }
+
+            printZone.appendChild(pageElement);
+            if (printZone.children.length === documentPool.length) {
+                setTimeout(() => { window.print(); }, 200);
+            }
+        }
+
+        clearBtn.addEventListener('click', () => {
+            documentPool = [];
+            renderWorkspace();
+        });
+    </script>
+</body>
+</html>
